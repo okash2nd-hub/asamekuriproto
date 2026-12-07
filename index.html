@@ -1,0 +1,423 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>あさめくり</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="theme-color" content="#FF7A3D">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="あさめくり">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<style>
+/* VOICE: 朝の一枚。元気が出る、ねぎらう。
+   IDEA: 壁掛けの日めくり（リング綴じ・ミシン目・めくれ角）
+   PICTURE: 今日のカードそのもの
+   COLOUR and TYPE: 朝陽のオレンジ×ネイビーの言葉（moc_type1準拠）
+   LAYOUT: 幅430pxのアプリシェル、スリムヘッダー46px、下部4タブ */
+:root{color-scheme:light;--bg-grad:linear-gradient(160deg,#FFF5E6 0%,#FFE8CC 100%);--primary:#FF7A3D;--primary-dark:#E85D1E;--card-blue-bg:#F3F8FE;--card-blue-border:#D6E6FA;--card-navy:#1A2B4C;--text-main:#2D3748;--text-sub:#64748B;--shadow-soft:0 8px 24px rgba(232,93,30,.12);--shadow-card:0 10px 28px rgba(26,43,76,.14)}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Hiragino Sans","Noto Sans JP",Meiryo,sans-serif;background:#2C2520;color:var(--text-main);display:flex;justify-content:center;min-height:100vh}
+button{font-family:inherit;cursor:pointer}button:focus-visible,textarea:focus-visible,input:focus-visible{outline:3px solid #3182CE;outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.app-shell{width:100%;max-width:430px;background:var(--bg-grad);min-height:100vh;display:flex;flex-direction:column;position:relative;box-shadow:0 0 40px rgba(0,0,0,.4)}
+.app-header{height:46px;background:rgba(255,255,255,.92);backdrop-filter:blur(8px);border-bottom:1px solid rgba(255,122,61,.18);padding:0 12px;display:flex;align-items:center;justify-content:space-between;gap:8px;position:sticky;top:0;z-index:50}
+.brand{display:flex;align-items:center;gap:6px;font-weight:800;font-size:15px;color:var(--primary-dark);white-space:nowrap}
+.brand-date{font-size:11px;font-weight:600;color:var(--text-sub);background:#FFF1E6;padding:2px 7px;border-radius:10px}
+.header-actions{display:flex;gap:6px}
+.icon-btn{border:1px solid #FFD8BE;background:#FFF;color:var(--primary-dark);font-size:11px;font-weight:700;padding:4px 8px;border-radius:14px;min-height:30px;white-space:nowrap}
+main{flex:1;padding:12px 14px 86px}
+.tab-panel{display:none}.tab-panel.active{display:block}
+.toast{position:fixed;top:56px;left:50%;transform:translateX(-50%);background:rgba(30,41,59,.92);color:#FFF;padding:8px 16px;border-radius:20px;font-size:12px;font-weight:700;z-index:100;display:none;max-width:90vw;text-align:center}
+</style>
+</head>
+<body>
+<div class="app-shell">
+  <header class="app-header">
+    <div class="brand"><span>🌅 あさめくり</span><span class="brand-date" id="brandDate"></span></div>
+    <div class="header-actions">
+      <button class="icon-btn" id="soundToggle">🔊 音ON</button>
+      <button class="icon-btn" id="redoBtn">↺ 朝をやり直す</button>
+    </div>
+  </header>
+  <div id="toast" class="toast" role="status"></div>
+
+<style>
+.greet{text-align:center;font-size:13px;font-weight:800;color:var(--primary-dark);margin:2px 0 10px}
+.calendar-mount{position:relative;perspective:1400px;margin-bottom:14px}
+.ring-bar{height:22px;background:linear-gradient(180deg,#E2E8F0,#CBD5E1);border-radius:8px 8px 0 0;display:flex;justify-content:space-around;align-items:center;padding:0 40px;box-shadow:0 2px 4px rgba(0,0,0,.1)}
+.ring-hole{width:14px;height:14px;border-radius:50%;background:#475569;box-shadow:inset 0 2px 3px rgba(0,0,0,.5)}
+.perforation{height:6px;background:#FFF;border-bottom:2px dashed #CBD5E1}
+.sheet-stack{position:relative;background:#FFF;border-radius:0 0 16px 16px;box-shadow:var(--shadow-card),0 5px 0 #E2E8F0,0 9px 0 #CBD5E1;overflow:hidden}
+.yesterday-sheet{position:relative;z-index:10;background:linear-gradient(180deg,#FFFDF9 0%,#FFF7ED 100%);padding:18px 16px 22px;transform-origin:top center;transition:transform 1.8s cubic-bezier(.22,1,.36,1),opacity 1.6s ease;backface-visibility:hidden}
+.yesterday-sheet.flipped{transform:rotateX(115deg) translateY(-20px);opacity:0;pointer-events:none;position:absolute;inset:0 0 auto 0}
+.y-badge{display:inline-block;background:#FFEDD5;color:#C2410C;font-size:11px;font-weight:800;padding:3px 10px;border-radius:12px;margin-bottom:8px}
+.y-title{font-size:17px;font-weight:800;margin:0 0 12px;color:var(--card-navy)}
+.y-recap-box{background:#FFF;border:1px solid #FED7AA;border-radius:12px;padding:12px;margin-bottom:14px;font-size:13px}
+.y-recap-box .k{font-size:11px;color:var(--text-sub)}
+.y-recap-box .t{font-weight:800;margin:2px 0 6px}
+.y-act{display:inline-block;background:#EFF6FF;color:#2B6CB0;font-size:11.5px;font-weight:700;border-radius:8px;padding:3px 8px;margin-bottom:6px}
+.y-memo{background:#FFF7ED;padding:6px 8px;border-radius:8px;font-size:12px;white-space:pre-wrap}
+.rate-q{text-align:center;font-size:13px;font-weight:800}
+.star-row{display:flex;justify-content:center;gap:8px;margin:12px 0 6px}
+.star-btn{width:44px;height:44px;border-radius:12px;border:2px solid #FDE68A;background:#FFF;font-size:22px;transition:transform .15s,background .15s;filter:grayscale(.7);opacity:.7}
+.star-btn.selected{background:#FEF3C7;border-color:#F59E0B;transform:scale(1.08);filter:none;opacity:1}
+.star-msg{text-align:center;font-size:12px;font-weight:700;color:#B45309;min-height:18px;margin:0 0 10px}
+.flip-btn{width:100%;padding:14px;border:none;border-radius:14px;background:linear-gradient(135deg,var(--primary),var(--primary-dark));color:#FFF;font-size:15px;font-weight:800;box-shadow:0 6px 16px rgba(232,93,30,.3);opacity:.45;pointer-events:none;transition:opacity .2s;min-height:48px}
+.flip-btn.ready{opacity:1;pointer-events:auto}
+.peel-corner{position:absolute;right:0;bottom:0;width:48px;height:48px;border:0;background:linear-gradient(135deg,transparent 50%,#FDE68A 52%,#F59E0B 100%);border-top-left-radius:12px;cursor:grab;display:flex;align-items:flex-end;justify-content:flex-end;padding:4px;font-size:10px;font-weight:800;color:#78350F;touch-action:none}
+.peel-note{font-size:10.5px;color:var(--text-sub);text-align:center;margin:6px 0 0}
+.today-sheet{padding:14px;background:#FFF}.today-sheet[hidden]{display:none}
+.card-top-row{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px}
+.card-cat{font-size:11px;font-weight:800;color:#2B6CB0;letter-spacing:.08em;border-bottom:2px solid #2B6CB0;padding-bottom:2px}
+.card-num-wrap{text-align:right}.card-num{font-size:28px;font-weight:900;color:#3182CE;line-height:1}
+.card-subcatch{font-size:10.5px;color:var(--text-sub);font-weight:700}
+.svg-stage{display:block;width:100%;border:0;background:var(--card-blue-bg);border-radius:14px;padding:8px;margin:8px 0 10px;text-align:center}
+.svg-stage svg{display:block;width:100%;height:105px}
+.svg-tap-hint{font-size:10px;color:#4A90E2;margin-top:2px}
+.card-title{font-size:17px;font-weight:900;color:var(--card-navy);margin:0 0 8px;line-height:1.4}
+.card-grid{display:grid;grid-template-columns:1.15fr .85fr;gap:10px;margin-bottom:12px}
+@media(max-width:340px){.card-grid{grid-template-columns:1fr}}
+.card-body p{font-size:12px;line-height:1.7;color:#334155;margin:0 0 8px}
+.action-box{background:var(--card-blue-bg);border:1px solid var(--card-blue-border);border-radius:12px;padding:8px;align-self:start}
+.action-box-head{background:#2B6CB0;color:#FFF;font-size:10px;font-weight:800;text-align:center;padding:3px 6px;border-radius:10px;margin-bottom:6px}
+.action-item{display:flex;align-items:flex-start;gap:5px;background:#FFF;border:1.5px solid #CBD5E1;border-radius:8px;padding:6px;margin-bottom:5px;font-size:11px;font-weight:700;text-align:left;width:100%;min-height:40px;color:inherit}
+.action-item.selected{border-color:var(--primary);background:#FFF7ED;color:var(--primary-dark)}
+.action-num{background:#3182CE;color:#FFF;border-radius:50%;width:16px;height:16px;font-size:10px;display:inline-flex;align-items:center;justify-content:center;flex-shrink:0}
+.action-item.selected .action-num{background:var(--primary)}
+.action-hint{font-size:9.5px;color:var(--text-sub);text-align:center}
+.quote-box{background:#F1F5F9;border-radius:12px;padding:10px 12px;text-align:center;font-size:14px;font-weight:900;color:var(--card-navy)}
+.quote-highlight{background:linear-gradient(transparent 60%,#FDE047 60%);padding:0 3px}
+@keyframes floatY{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+@keyframes pulseGlow{0%,100%{opacity:1}50%{opacity:.45}}
+@keyframes barGrow{0%,100%{transform:scaleY(1)}50%{transform:scaleY(.6)}}
+@keyframes reveal{from{opacity:0}}
+.anim-float{animation:floatY 2.4s ease-in-out infinite}.anim-glow{animation:pulseGlow 1.8s ease-in-out infinite}.anim-bar{transform-box:fill-box;transform-origin:bottom;animation:barGrow 2s ease-in-out infinite}
+.reveal{animation:reveal .9s ease .5s both}
+.memo-panel{background:#FFF;border-radius:16px;padding:14px;box-shadow:var(--shadow-soft)}
+.memo-panel h4{margin:0 0 8px;font-size:14px;color:var(--primary-dark)}
+.memo-input{width:100%;border:1.5px solid #FED7AA;border-radius:10px;padding:10px;font-size:16px;resize:vertical;font-family:inherit;min-height:64px}
+.share-toggle{display:flex;align-items:center;gap:6px;font-size:12px;margin:8px 0 10px;color:var(--text-sub)}
+.share-toggle input{width:18px;height:18px}
+.save-btn{width:100%;padding:12px;border:none;border-radius:12px;background:var(--primary);color:#FFF;font-weight:800;font-size:14px;min-height:46px}
+.sub-note{font-size:11px;color:var(--text-sub);margin:8px 0 0}
+</style>
+  <main>
+    <section id="tab-today" class="tab-panel active"></section>
+
+<style>
+.section-card{background:#FFF;border-radius:16px;padding:14px;margin-bottom:12px;box-shadow:var(--shadow-soft)}
+.sc-head{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.sc-title{font-weight:800;font-size:15px}
+.sc-desc{font-size:12px;color:var(--text-sub);margin:4px 0 10px}
+.ai-btn{width:100%;padding:12px;border:none;border-radius:12px;background:linear-gradient(135deg,#FF7A3D,#F59E0B);color:#FFF;font-weight:800;font-size:14px;min-height:46px}
+.ai-btn:disabled{background:#E2E8F0;color:#64748B;cursor:default}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px}
+.stat{background:#FFFBEB;border:1px solid #FDE68A;border-radius:12px;padding:8px;text-align:center}
+.stat b{display:block;font-size:20px;color:#B45309}.stat span{font-size:10.5px;color:var(--text-sub);font-weight:700}
+.tag-pill{display:inline-block;background:#FFEDD5;color:#C2410C;font-size:11px;font-weight:700;padding:3px 9px;border-radius:12px;margin:4px 4px 0 0}
+.mnav{display:flex;gap:4px}.mnav button{border:1px solid #FFD8BE;background:#FFF;border-radius:10px;width:34px;height:30px;color:var(--primary-dark);font-weight:800}.mnav button:disabled{opacity:.3}
+.history-item{border-bottom:1px solid #F1F5F9;padding:10px 0;font-size:13px}.history-item:last-child{border-bottom:0}
+.hi-top{display:flex;justify-content:space-between;gap:8px;font-weight:700}
+.hi-top .stars{white-space:nowrap;font-size:12px}
+.hi-card{border:0;background:none;padding:0;color:#2B6CB0;font-weight:700;font-size:13px;text-align:left;text-decoration:underline;text-underline-offset:3px}
+.hi-memo{color:#475569;margin-top:4px;white-space:pre-wrap}.hi-act{color:var(--primary-dark);font-size:11.5px;font-weight:700;margin-top:3px}
+.empty{text-align:center;color:var(--text-sub);font-size:13px;padding:16px 6px}
+.stamp-grid{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-top:12px}
+.stamp-cell{aspect-ratio:1;border-radius:50%;background:#F8FAFC;border:2px dashed #CBD5E1;display:flex;flex-direction:column;align-items:center;justify-content:center;font-size:11px;font-weight:800;color:#94A3B8;padding:0;position:relative}
+.stamp-cell.missed{border-style:solid;background:#FFF}
+.stamp-cell.visited{background:#FFF7ED;border:2px solid var(--primary);color:var(--primary-dark)}
+.stamp-cell.today{border:2.5px solid #F59E0B;box-shadow:0 0 0 3px rgba(245,158,11,.25)}
+.stamp-cell .paw{font-size:16px;line-height:1}
+.stamp-cell .tlabel{position:absolute;bottom:-7px;background:#F59E0B;color:#FFF;font-size:8.5px;border-radius:4px;padding:0 4px}
+.jump-char{animation:charJump .7s cubic-bezier(.28,.84,.42,1)}
+@keyframes charJump{0%{transform:translate(-36px,0) scale(1)}45%{transform:translate(-18px,-34px) scale(1.15)}80%{transform:translate(0,4px) scale(.92)}100%{transform:translate(0,0) scale(1)}}
+.tools{margin-top:6px;border-top:1px dashed #FED7AA;padding-top:10px;display:flex;gap:6px;flex-wrap:wrap;align-items:center;font-size:11px;color:var(--text-sub)}
+.list-open{width:100%;display:flex;justify-content:space-between;align-items:center;border:1.5px solid #FED7AA;background:#FFF;border-radius:14px;padding:12px 14px;margin-bottom:12px;font-size:14px;font-weight:800;color:var(--primary-dark);box-shadow:var(--shadow-soft);min-height:48px}
+.list-open span{font-size:11px;color:var(--text-sub);font-weight:700}
+.back-btn{border:0;background:none;color:var(--primary-dark);font-weight:800;font-size:13px;padding:4px 0 10px;min-height:36px}
+.citem{display:flex;align-items:center;gap:10px;width:100%;text-align:left;border:0;border-bottom:1px solid #F1F5F9;background:none;padding:10px 0;color:inherit}.citem:last-child{border-bottom:0}
+.cnum{flex:none;width:40px;font-size:22px;font-weight:900;color:#3182CE;text-align:center}
+.cmain{flex:1;display:flex;flex-direction:column;gap:1px}
+.ccat{font-size:9.5px;font-weight:800;color:#2B6CB0;letter-spacing:.06em}
+.ctitle{font-size:13.5px;font-weight:800;color:var(--card-navy);line-height:1.4}
+.csub{font-size:11px;color:var(--text-sub)}
+.cseen{flex:none;font-size:10px;font-weight:700;color:var(--text-sub);text-align:center;width:44px;line-height:1.3}
+.feed-item{background:#FFF;border-radius:14px;padding:12px;margin-bottom:10px;box-shadow:0 4px 12px rgba(0,0,0,.05)}
+.feed-user{font-size:12px;font-weight:800;color:var(--primary-dark)}
+.feed-card{font-size:11px;color:var(--text-sub);margin-bottom:6px}
+.react-btn{border:1px solid #E2E8F0;background:#F8FAFC;border-radius:14px;padding:4px 10px;font-size:11px;margin-top:8px;color:var(--text-sub)}
+.notice{background:#FFFBEB;border:1px solid #FDE68A;border-radius:12px;padding:10px 12px;font-size:12px;line-height:1.6;margin-bottom:12px}
+</style>
+    <section id="tab-history" class="tab-panel"></section>
+    <section id="tab-stamp" class="tab-panel"></section>
+    <section id="tab-feed" class="tab-panel"></section>
+  </main>
+
+<style>
+.bottom-nav{position:fixed;bottom:0;width:100%;max-width:430px;height:64px;background:#FFF;border-top:1px solid #FED7AA;display:grid;grid-template-columns:repeat(4,1fr);z-index:60}
+.nav-btn{border:none;background:none;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;font-size:10px;font-weight:700;color:var(--text-sub);position:relative}
+.nav-btn.active{color:var(--primary-dark)}.nav-icon{font-size:18px}
+.nav-badge{position:absolute;top:6px;left:calc(50% + 6px);min-width:17px;height:17px;border-radius:9px;background:#EF4444;color:#fff;font-size:10px;display:grid;place-items:center;padding:0 4px}.nav-badge:empty{display:none}
+.modal{position:fixed;inset:0;background:rgba(30,20,10,.5);display:flex;align-items:flex-end;justify-content:center;z-index:120}.modal[hidden]{display:none}
+.msheet{width:100%;max-width:430px;max-height:86vh;overflow-y:auto;background:#FFF;border-radius:20px 20px 0 0;padding:18px 16px 22px}
+.msheet h3{margin:0 0 10px;font-size:16px;color:var(--card-navy)}
+.msheet textarea{width:100%;min-height:68px;border:1.5px solid #FED7AA;border-radius:10px;padding:10px;font:inherit;font-size:16px;margin:8px 0 12px}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.ghost{border:1px solid #E2E8F0;background:#FFF;border-radius:12px;padding:11px;font-weight:700;min-height:44px;color:var(--text-main)}
+</style>
+  <nav class="bottom-nav" aria-label="画面切り替え">
+    <button class="nav-btn active" data-tab="today"><span class="nav-icon">📅</span>今日めくる</button>
+    <button class="nav-btn" data-tab="history"><span class="nav-icon">✨</span>今月のあゆみ<span class="nav-badge" id="memoBadge"></span></button>
+    <button class="nav-btn" data-tab="stamp"><span class="nav-icon">🐾</span>スタンプ</button>
+    <button class="nav-btn" data-tab="feed"><span class="nav-icon">💬</span>みんなの声</button>
+  </nav>
+  <div class="modal" id="modal" hidden><div class="msheet" id="msheet" role="dialog" aria-modal="true"></div></div>
+</div>
+
+<script>
+{
+/* ── カードデータ（共通DB：kyoutsuuDB_.json をそのまま貼り付け。31枚になったら差し替え） ── */
+const CARD_DB = [
+ {"card_number":"01","category":"COMMUNICATION","subcatch":"伝えることで、一緒に進める。","title":"自分の頭の中の可視化を心がけよう","body":"何を考えているのか、何を意図しているのかをできるだけ透明化することは基本、マイナスには働かない。\n仕事では、行動そのものよりも背景にある考えや意図が重要になる場面が多い。\nなぜ、その問いかけをしているのか。なぜ、その人に問いかけをしているのか。行為だけでなく意図をセットで伝える努力をしてみよう。","actions":["質問するときは目的を添える","依頼するときは背景を伝える","判断理由を一言共有する"],"quote":"何をしたかより、なぜそうしたか。"},
+ {"card_number":"02","category":"MINDSET","subcatch":"悔しさは、成長の入口。","title":"悔しいという気持ちを大切にしよう","body":"全力で取り組んだあと、思い通りの結果が得られなくて悔しい気持ちになることがある。\nでも、それは届いたかもという自分への期待の裏返し。到底無理な場合は諦めにしかならない。\nだからこそ、「悔しさ」を大切にしよう。それは、次につながる可能性だから。","actions":["悔しかった理由を書き出す","足りなかったことを一つ見つける","次の一歩を決める"],"quote":"悔しさは、次につながる可能性。"},
+ {"card_number":"03","category":"DECISION","subcatch":"選ぶことは、捨てること。","title":"開ける箱を決めること、それは開けない箱を決めることでもある","body":"数字の声を聴くことは大切だ。でも、たくさんの数字があるのも事実。\n全部を聞こうとしてしまうと、それはそれで大変だし、物理的にできないこともある。\nだからこそ、勇気ではなく、根拠と意図を持って開けない箱を決めていこう。全部開けてみることは、誰にでもできるのだから。","actions":["本当に見る数字を3つ決める","今は見ない数字を決める","見る理由を言語化する"],"quote":"開ける箱より、開けない箱を決める。"},
+ {"card_number":"04","category":"COMMUNICATION","subcatch":"伝えるために、削る。","title":"書かないことも意識しよう","body":"いろんな情報を盛り込んでみたくなる。良かれと思って加えることもよくあること。\nただ、本当に必要かを考えてあえて引くことは意外と難しい。なぜなら、引いた責任は自分に返ってくるから。\nでも、「それは本当に必要か？」を考えて書かないことを選べるかはあなたの度量も問われる。自分の不安をあれこれ盛り込み受け取る相手の負担に変えていないか。一度考えてみよう。","actions":["削っても困らない情報を探す","受け手の視点で読み返す","目的に必要かで判断する"],"quote":"書くことより、書かないことを選ぶ。"},
+ {"card_number":"05","category":"THINKING","subcatch":"視点が変わると、見えるものが変わる。","title":"思考の可動域を広げてみよう","body":"いつもとはちょっと違う視点からモノゴトをとらえてみる。方向を変えたり、角度を変えて見てみよう。\n普段考えている範囲を少しだけ広げてみよう。広げてみたり、深めてみたり。\n意図的に変えなければいつもと同じものが見えるだけだ。逆に、少し変えることでこれまで見えてこなかったものがきっと見えてくるようになる。","actions":["反対の立場から考えてみる","別の角度から観察してみる","なぜそう考えるか問い直す"],"quote":"同じ景色でも、見る場所で変わる。"},
+ {"card_number":"06","category":"SKILLUP","subcatch":"高めることで、未来が開く。","title":"意識して、デジタルスキルを鍛えよう！","body":"ビジネススキルとデジタルスキルと両方を高めて、右上を目指したい。\nビジネススキルは時間（経験）に伴いある程度高めていける。つまり、右に進むことは時間が後押ししてくれる。\n一方、デジタルスキルは自ら意識して経験を積まないと高まらない。右上に進むためには、上に進むための取り組みを自覚的に行えるかどうかが鍵になる。","actions":["普段の業務で『自動化できるか？』と意識する","新しいデジタルツールを積極的に試す","短い時間でも毎日デジタル関連の学習を続ける"],"quote":"待っていても、デジタルスキルは伸びない。"},
+ {"card_number":"07","category":"MINDSET","subcatch":"いつか、解決できる日のために。","title":"気になったことは、ピン留めしておこう","body":"気になったタイミングで解けるとは限らない。解けるためには相応の経験が必要なこともあるから。\nだから今はピン留めをしておこう。それはまだそのタイミングではないというだけだから。\n未来に訪れるその時までしっかりピン留めして残しておこう。その時に忘れていて流れてしまうのは勿体ない。","actions":["気になったことをメモする","フォルダやタグで整理","定期的に見返す"],"quote":"その時は、未来のあなたが解決してくれる。"},
+ {"card_number":"08","category":"DECISION","subcatch":"数字はただの記号じゃない。","title":"数字には個性がある","body":"数字は、抽象化された一つの姿。大元がモノの場合もあれば、ヒトの場合もある。数量の場合もあれば、主観の定量化である場合もある。実数の場合もあれば、変化の場合もある。\n自分がどんな種類の数字なのかは数字自身は語ってくれない。しっかりと数字の個性を把握してあげよう。","actions":["この数字の「大元」は何かを考える","数量か、それとも状態変化か見極める","主観が入っていないか確認する"],"quote":"数字の背景にある、リアルを想像しよう。"},
+ {"card_number":"09","category":"DECISION","subcatch":"未来をつくる、因果関係。","title":"未来へ向けて因果関係を作ろう","body":"打ち手をうつということは未来の結果を創ろうという試み。つまり今の打ち手は、未来の結果に対する原因とも定義できる。\nであれば、我々の日々の仕事は未来への因果関係を創ること。意図した未来の結果のために今の打ち手（未来への原因）は適切かを考え続けよう。\n未来の結果は今をサボらなければ変え続けられる！","actions":["目指す『未来の結果』を具体化する","今できる『打ち手』が適切か考える","日々、因果を意識して行動する"],"quote":"未来の結果は、今の打ち手で変えられる。"}
+];
+
+/* ── イラスト（01〜03はモックの絵。それ以外はカテゴリーの絵を仮で表示） ── */
+const F='<g class="anim-float"><circle cx="CX" cy="CY" r="18" fill="#FFF" stroke="#1E293B" stroke-width="2.5"/><circle cx="CXa" cy="CYe" r="2" fill="#1E293B"/><circle cx="CXb" cy="CYe" r="2" fill="#1E293B"/><path d="MCXc CYm Q CX CYq CXd CYm" fill="none" stroke="#1E293B" stroke-width="2" stroke-linecap="round"/></g>';
+const face=(x,y)=>F.replace(/CXa/g,x-6).replace(/CXb/g,x+6).replace(/CXc/g,x-5).replace(/CXd/g,x+5).replace(/CX/g,x).replace(/CYe/g,y-3).replace(/CYm/g,y+5).replace(/CYq/g,y+10).replace(/CY/g,y);
+const ART={
+ '01':`<rect class="anim-bar" x="42" y="22" width="10" height="22" rx="2" fill="#60A5FA"/><rect class="anim-bar" x="56" y="14" width="10" height="30" rx="2" fill="#F59E0B" style="animation-delay:.3s"/><rect class="anim-bar" x="70" y="18" width="10" height="26" rx="2" fill="#34D399" style="animation-delay:.6s"/><circle cx="105" cy="28" r="14" fill="#FFF" stroke="#1E293B" stroke-width="2.5"/><line x1="105" y1="28" x2="105" y2="20" stroke="#1E293B" stroke-width="2"/><line x1="105" y1="28" x2="112" y2="28" stroke="#3182CE" stroke-width="2"/>${face(80,76)}<rect x="122" y="54" width="36" height="22" rx="11" fill="#93C5FD" stroke="#1E293B" stroke-width="2"/><circle cx="133" cy="65" r="2" fill="#1E293B"/><circle cx="140" cy="65" r="2" fill="#1E293B"/><circle cx="147" cy="65" r="2" fill="#1E293B"/>${face(200,76)}<g class="anim-glow"><circle cx="200" cy="28" r="12" fill="#FDE047" stroke="#1E293B" stroke-width="2"/><rect x="196" y="40" width="8" height="5" fill="#94A3B8"/></g>`,
+ '02':`<path d="M60 88 L90 88 L90 70 L120 70 L120 52 L150 52" fill="none" stroke="#64748B" stroke-width="3"/><g class="anim-float"><circle cx="105" cy="54" r="10" fill="#FFF" stroke="#1E293B" stroke-width="2"/><polygon points="145,16 148,24 156,24 150,29 152,37 145,32 138,37 140,29 134,24 142,24" fill="#FDE047" stroke="#1E293B" stroke-width="1.5"/></g><g class="anim-float" style="animation-delay:.5s"><circle cx="205" cy="72" r="22" fill="#FFF" stroke="#1E293B" stroke-width="2.5"/><circle cx="198" cy="69" r="2" fill="#1E293B"/><circle cx="212" cy="69" r="2" fill="#1E293B"/><path d="M200 79 Q205 76 210 79" fill="none" stroke="#1E293B" stroke-width="2"/></g>`,
+ '03':`<rect x="45" y="65" width="32" height="26" fill="#D97706" stroke="#1E293B" stroke-width="2"/><rect x="115" y="62" width="38" height="30" fill="#3B82F6" stroke="#1E293B" stroke-width="2"/><polygon class="anim-glow" points="118,62 150,62 162,32 106,32" fill="#FEF08A" opacity="0.8"/><rect x="195" y="65" width="32" height="26" fill="#D97706" stroke="#1E293B" stroke-width="2"/><g class="anim-float"><circle cx="176" cy="52" r="18" fill="#FFF" stroke="#1E293B" stroke-width="2.5"/><circle cx="171" cy="50" r="2" fill="#1E293B"/><circle cx="181" cy="50" r="2" fill="#1E293B"/></g>`,
+ /* 04 書かないこと：多すぎる文書から行を削り、短く届ける */
+ '04':`<rect x="34" y="12" width="72" height="88" rx="6" fill="#FFF" stroke="#1E293B" stroke-width="2"/><g stroke-width="4" stroke-linecap="round"><path d="M46 28H94M46 64H90" stroke="#94A3B8"/><g class="anim-glow" stroke="#FCA5A5"><path d="M46 40H96M46 52H84M46 76H94M46 88H80"/></g></g><g stroke="#EF4444" stroke-width="2"><path d="M42 40H100M42 52H88M42 76H98M42 88H84"/></g><path d="M116 56H146" stroke="#1E293B" stroke-width="2.5"/><path d="M146 50L156 56L146 62Z" fill="#1E293B"/><g class="anim-float" style="animation-delay:.3s"><rect x="164" y="30" width="46" height="46" rx="6" fill="#FFF" stroke="#1E293B" stroke-width="2"/><path d="M174 46H200" stroke="#3182CE" stroke-width="5" stroke-linecap="round"/><path d="M174 60H192" stroke="#94A3B8" stroke-width="4" stroke-linecap="round"/></g>${face(242,66)}`,
+ /* 05 思考の可動域：同じ箱を、左右と上の3つの視点から見る */
+ '05':`<g stroke="#94A3B8" stroke-width="2" stroke-dasharray="4 4"><path d="M74 66L114 60M206 66L166 60M140 22V30"/></g><g stroke="#1E293B" stroke-width="2" stroke-linejoin="round"><polygon points="140,30 166,43 140,56 114,43" fill="#FDE047"/><polygon points="114,43 140,56 140,86 114,73" fill="#60A5FA"/><polygon points="140,56 166,43 166,73 140,86" fill="#3B82F6"/></g>${face(56,70)}<g class="anim-float" style="animation-delay:.6s"><ellipse cx="140" cy="12" rx="13" ry="7" fill="#FFF" stroke="#1E293B" stroke-width="2"/><circle cx="140" cy="12" r="3.5" fill="#1E293B"/></g>${face(224,70)}`,
+ /* 06 デジタルスキル：時間は右へ運んでくれる。上へは自分で進む */
+ '06':`<path d="M48 96H246M48 96V8" stroke="#64748B" stroke-width="2.5"/><text x="246" y="108" text-anchor="end" font-size="9" font-weight="700" fill="#64748B">ビジネススキル</text><text x="54" y="14" font-size="9" font-weight="700" fill="#64748B">デジタルスキル</text><path d="M58 86H148" stroke="#94A3B8" stroke-width="3" stroke-dasharray="6 5"/><text x="100" y="80" text-anchor="middle" font-size="9" fill="#94A3B8">時間が後押し</text><path d="M150 86L208 36" stroke="#FF7A3D" stroke-width="3.5" stroke-linecap="round"/><path d="M200 34L214 31L210 45Z" fill="#FF7A3D"/><g class="anim-glow"><polygon points="232,16 235,24 243,24 237,29 239,37 232,32 225,37 227,29 221,24 229,24" fill="#FDE047" stroke="#1E293B" stroke-width="1.5"/></g>${face(100,42)}`,
+ /* 07 ピン留め：今は解けない「？」をボードに留め、未来の自分がひらめく */
+ '07':`<rect x="30" y="10" width="150" height="90" rx="8" fill="#FCD9A8" stroke="#1E293B" stroke-width="2"/><g stroke="#1E293B" stroke-width="1.5"><rect x="44" y="22" width="36" height="28" fill="#FEF08A" transform="rotate(-6 62 36)"/><rect x="92" y="20" width="34" height="28" fill="#BFDBFE"/><rect x="136" y="24" width="32" height="26" fill="#BBF7D0" transform="rotate(5 152 37)"/><rect x="78" y="60" width="44" height="32" fill="#FFF"/></g><text x="100" y="84" text-anchor="middle" font-size="22" font-weight="900" fill="#3182CE">？</text><g fill="#EF4444" stroke="#1E293B" stroke-width="1"><circle cx="61" cy="22" r="3.5"/><circle cx="109" cy="20" r="3.5"/><circle cx="152" cy="24" r="3.5"/></g><g class="anim-glow"><circle cx="100" cy="60" r="5" fill="#EF4444" stroke="#1E293B" stroke-width="1.5"/></g><path d="M186 70H206" stroke="#94A3B8" stroke-width="2" stroke-dasharray="4 4"/><g class="anim-glow"><circle cx="238" cy="26" r="10" fill="#FDE047" stroke="#1E293B" stroke-width="2"/><rect x="234" y="36" width="8" height="4" fill="#94A3B8"/></g>${face(238,70)}`,
+ /* 08 数字の個性：同じ「数字」でも、元はモノ・ヒト・気持ち・変化 */
+ '08':`<path d="M24 98H256" stroke="#CBD5E1" stroke-width="2"/><rect x="40" y="16" width="18" height="16" fill="#D97706" stroke="#1E293B" stroke-width="2"/><circle cx="111" cy="18" r="6" fill="#FFF" stroke="#1E293B" stroke-width="2"/><path d="M101 34Q111 22 121 34" fill="#FFF" stroke="#1E293B" stroke-width="2"/><path d="M173 34L163 24A5 5 0 0 1 173 18A5 5 0 0 1 183 24Z" fill="#F87171" stroke="#1E293B" stroke-width="2" stroke-linejoin="round"/><path d="M226 34L234 20L242 34M234 20V36" fill="none" stroke="#16A34A" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/><g font-size="15" font-weight="900" fill="#1A2B4C" text-anchor="middle"><g class="anim-float"><rect x="27" y="46" width="44" height="34" rx="8" fill="#FFF" stroke="#1E293B" stroke-width="2"/><text x="49" y="68">120</text></g><g class="anim-float" style="animation-delay:.3s"><rect x="89" y="46" width="44" height="34" rx="8" fill="#FFF" stroke="#1E293B" stroke-width="2"/><text x="111" y="68">35</text></g><g class="anim-float" style="animation-delay:.6s"><rect x="151" y="46" width="44" height="34" rx="8" fill="#FFF" stroke="#1E293B" stroke-width="2"/><text x="173" y="68">4.2</text></g><g class="anim-float" style="animation-delay:.9s"><rect x="212" y="46" width="44" height="34" rx="8" fill="#FFF" stroke="#1E293B" stroke-width="2"/><text x="234" y="68">+8%</text></g></g><g font-size="8.5" font-weight="700" fill="#64748B" text-anchor="middle"><text x="49" y="93">モノ</text><text x="111" y="93">ヒト</text><text x="173" y="93">気持ち</text><text x="234" y="93">変化</text></g>`,
+ /* 09 因果関係：今の打ち手（ドミノ）が、未来の結果（旗）を倒しにいく */
+ '09':`<path d="M20 94H260" stroke="#CBD5E1" stroke-width="2"/><path d="M78 40Q148 0 218 26" fill="none" stroke="#F59E0B" stroke-width="2" stroke-dasharray="5 5"/><path d="M210 20L222 27L209 32Z" fill="#F59E0B"/><g stroke="#1E293B" stroke-width="2" fill="#60A5FA"><g class="anim-glow"><rect x="76" y="70" width="10" height="24" rx="2" transform="rotate(22 86 94)"/></g><rect x="104" y="66" width="10" height="28" rx="2"/><rect x="130" y="62" width="10" height="32" rx="2"/><rect x="156" y="58" width="10" height="36" rx="2"/><rect x="182" y="54" width="10" height="40" rx="2"/></g><path d="M230 94V22" stroke="#1E293B" stroke-width="2.5"/><path d="M232 22L254 29L232 36Z" fill="#EF4444" stroke="#1E293B" stroke-width="1.5"/><g class="anim-glow"><polygon points="246,6 248,11 253,11 249,14 251,19 246,16 241,19 243,14 239,11 244,11" fill="#FDE047" stroke="#1E293B" stroke-width="1"/></g><g font-size="9" font-weight="800" text-anchor="middle"><text x="44" y="106" fill="#FF7A3D">今の打ち手</text><text x="236" y="106" fill="#EF4444">未来の結果</text></g>${face(44,66)}`};
+const CAT_ART={
+ COMMUNICATION:`${face(90,64)}<rect x="122" y="30" width="44" height="24" rx="12" fill="#93C5FD" stroke="#1E293B" stroke-width="2"/>${face(196,64)}`,
+ MINDSET:`<g class="anim-glow"><circle cx="140" cy="40" r="22" fill="#FDE68A"/></g><path d="M140 100V62" stroke="#16A34A" stroke-width="4"/><path d="M140 74c-18 0-28-12-28-24 15 0 28 8 28 24zM140 68c15-2 25-12 27-25-17 2-27 10-27 25z" fill="#4ADE80" stroke="#1E293B" stroke-width="2"/>`,
+ DECISION:`<g class="anim-bar"><rect x="96" y="56" width="18" height="36" rx="3" fill="#60A5FA" stroke="#1E293B" stroke-width="2"/></g><g class="anim-bar" style="animation-delay:.3s"><rect x="122" y="38" width="18" height="54" rx="3" fill="#F59E0B" stroke="#1E293B" stroke-width="2"/></g><g class="anim-bar" style="animation-delay:.6s"><rect x="148" y="24" width="18" height="68" rx="3" fill="#34D399" stroke="#1E293B" stroke-width="2"/></g>${face(206,70)}`,
+ THINKING:`<g class="anim-float"><circle cx="128" cy="50" r="24" fill="#FFF" stroke="#2B6CB0" stroke-width="5"/><path d="M146 68l24 24" stroke="#2B6CB0" stroke-width="8" stroke-linecap="round"/></g>`,
+ SKILLUP:`<path d="M70 92H220M70 92V20" stroke="#64748B" stroke-width="2.5"/><path d="M80 84L130 70L170 50L206 28" fill="none" stroke="#3182CE" stroke-width="3" stroke-dasharray="6 5"/><g class="anim-glow"><polygon points="206,18 209,26 217,26 211,31 213,39 206,34 199,39 201,31 195,26 203,26" fill="#FDE047" stroke="#1E293B" stroke-width="1.5"/></g>`};
+const illus=c=>`<svg viewBox="0 0 280 110" role="img" aria-label="${esc(c.title)}のイラスト">${ART[c.card_number]||CAT_ART[c.category]||CAT_ART.THINKING}</svg>`;
+
+const STAR_MSG=['','★1 めくりに来ただけで、もう一歩目。','★2 小さくても、ちゃんと動けた日。','★3 いい調子！昨日の自分に拍手。','★4 かなり前向きに行動できた！素晴らしい','★5 最高の一日！その感覚を今日にも。'];
+const WD='日月火水木金土', KEY='asamekuri_app_v1';
+const $=s=>document.querySelector(s);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const pad=n=>String(n).padStart(2,'0');
+const dkey=d=>`${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
+const pdate=k=>{const [y,m,d]=k.split('-').map(Number);return new Date(y,m-1,d)};
+const jdate=k=>{const d=pdate(k);return `${d.getMonth()+1}月${d.getDate()}日(${WD[d.getDay()]})`};
+const cardBy=no=>CARD_DB.find(c=>c.card_number===no)||CARD_DB[0];
+const quoteHtml=q=>{const i=q.indexOf('、');return i<0?`<span class="quote-highlight">${esc(q)}</span>`:`${esc(q.slice(0,i+1))}<span class="quote-highlight">${esc(q.slice(i+1))}</span>`};
+const paras=b=>b.split('\n').filter(Boolean).map(p=>`<p>${esc(p)}</p>`).join('');
+
+/* ── 保存（端末内。記録は3か月＝今月＋前2か月） ── */
+let S={sound:true,rec:{},deck:[]};
+try{const raw=localStorage.getItem(KEY);if(raw)S=Object.assign(S,JSON.parse(raw))}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+const now=new Date(), TODAY=dkey(now), MON=TODAY.slice(0,8);
+const CUTOFF=dkey(new Date(now.getFullYear(),now.getMonth()-2,1));
+for(const k of Object.keys(S.rec)) if(k<CUTOFF) delete S.rec[k];
+save();
+const prevKey=()=>Object.keys(S.rec).filter(k=>k<TODAY&&S.rec[k].flipped).sort().at(-1);
+
+/* ── 山札方式：全カードを一巡するまで重複なし。尽きたら混ぜ直す ── */
+function draw(){S.deck=(S.deck||[]).filter(no=>CARD_DB.some(c=>c.card_number===no));
+ if(!S.deck.length){const ids=CARD_DB.map(c=>c.card_number),last=S.rec[prevKey()]?.card;
+  for(let i=ids.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[ids[i],ids[j]]=[ids[j],ids[i]]}
+  if(ids.length>1&&ids[0]===last)ids.push(ids.shift());S.deck=ids}
+ return S.deck.shift()}
+
+/* ── 音・トースト・あいさつ ── */
+let ac;
+function playTone(freq,dur){if(!S.sound)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.frequency.value=freq;g.gain.setValueAtTime(.08,ac.currentTime);g.gain.exponentialRampToValueAtTime(.001,ac.currentTime+dur);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+dur)}catch(e){}}
+function paper(){if(!S.sound)return;try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const n=ac.sampleRate*1.2,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++){const t=i/n;d[i]=(Math.random()*2-1)*.18*Math.sin(Math.PI*t)*(.6+.4*Math.sin(t*40))}
+ const s=ac.createBufferSource(),f=ac.createBiquadFilter();f.type='bandpass';f.frequency.value=2400;f.Q.value=.6;s.buffer=b;s.connect(f).connect(ac.destination);s.start()}catch(e){}}
+let tt;function toast(m){const el=$('#toast');el.textContent=m;el.style.display='block';clearTimeout(tt);tt=setTimeout(()=>el.style.display='none',2400)}
+function greet(){const h=now.getHours();return h>=4&&h<11?'おはようございます！':h<18?'こんにちは！':'こんばんは！'}
+
+/* ── タブ1：今日めくる ── */
+const T=$('#tab-today');
+function cardSheet(c,r){return `<div class="card-top-row"><span class="card-cat">${esc(c.category)}</span><div class="card-num-wrap"><div class="card-num">${esc(c.card_number)}</div><div class="card-subcatch">${esc(c.subcatch)}</div></div></div>
+ <button class="svg-stage" data-tap>${illus(c)}<div class="svg-tap-hint">👆 イラストをタップすると反応します</div></button>
+ <h3 class="card-title">${esc(c.title)}</h3>
+ <div class="card-grid"><div class="card-body">${paras(c.body)}</div>
+  <div class="action-box"><div class="action-box-head">今日からできること</div>${c.actions.map((a,i)=>`<button class="action-item ${r&&r.action===i?'selected':''}" data-act="${i}" ${r?'':'disabled'}><span class="action-num">${r&&r.action===i?'✓':i+1}</span><span>${esc(a)}</span></button>`).join('')}${r?'<div class="action-hint">タップで今日の一歩を選ぶ</div>':''}</div></div>
+ <div class="quote-box">“ ${quoteHtml(c.quote)} ”</div>`}
+const memoPanel=r=>`<div class="memo-panel ${r.fresh?'reveal':''}"><h4>✍️ 今日の振り返り・ひとことメモ</h4>
+ <textarea id="memoInput" class="memo-input" rows="2" placeholder="カードを読んで感じたことや、今日意識することを一言残そう">${esc(r.memo||'')}</textarea>
+ <label class="share-toggle"><input type="checkbox" id="shareCheck" ${r.share!==false?'checked':''}><span>「みんなのひとこと」にもシェアする（公開は次の段階から）</span></label>
+ <button class="save-btn" id="saveBtn">今日の記録を保存する</button><p class="sub-note">スタンプは、めくった時点で押されています。メモは書かなくても大丈夫です。</p></div>`;
+let sel=0;
+function renderToday(){const r=S.rec[TODAY];
+ if(r&&r.flipped){const c=cardBy(r.card);
+  T.innerHTML=`<div class="calendar-mount"><div class="ring-bar"><div class="ring-hole"></div><div class="ring-hole"></div></div><div class="perforation"></div><div class="sheet-stack"><div class="today-sheet">${cardSheet(c,r)}</div></div></div>${memoPanel(r)}`;
+  r.fresh=false;bindToday(r,c);return}
+ const pk=prevKey(),p=pk&&S.rec[pk];sel=p&&p.ratedOn===TODAY?p.stars:0;
+ let sheet;
+ if(p){const pc=cardBy(p.card);
+  sheet=`<span class="y-badge">${jdate(pk)} ${pk===dkey(new Date(now.getFullYear(),now.getMonth(),now.getDate()-1))?'YESTERDAY':'前回'}</span><h2 class="y-title">昨日の振り返り専用シート</h2>
+  <div class="y-recap-box"><div class="k">昨日めくったカード</div><div class="t">${esc(pc.card_number)} ${esc(pc.title)}</div>
+   ${p.action!=null?`<div class="y-act">👣 選んだ一歩：${esc(pc.actions[p.action])}</div>`:''}
+   ${p.memo?`<div class="y-memo">📝 「${esc(p.memo)}」</div>`:'<div class="k">メモは書かなかった日です。それでも大丈夫。</div>'}</div>
+  <div class="rate-q">昨日の頑張りを星5段階で評価しよう</div>
+  <div class="star-row" id="starRow">${[1,2,3,4,5].map(i=>`<button class="star-btn ${i<=sel?'selected':''}" data-s="${i}" aria-label="星${i}">⭐</button>`).join('')}</div>
+  <p class="star-msg" id="starMsg">${sel?STAR_MSG[sel]:'星をタップして、昨日の自分をねぎらおう'}</p>`}
+ else sheet=`<span class="y-badge">${jdate(TODAY)} FIRST</span><h2 class="y-title">はじめての1枚</h2><div class="y-recap-box">毎朝1枚、言葉をめくって「今日からできること」を1つ選びます。翌朝は、昨日の1枚を振り返ってから次をめくります。</div>`;
+ T.innerHTML=`<p class="greet">🌅 ${greet()}${p?'まずは昨日の1枚を振り返りましょう':'最初の1枚をめくりましょう'}</p>
+ <div class="calendar-mount"><div class="ring-bar"><div class="ring-hole"></div><div class="ring-hole"></div></div><div class="perforation"></div>
+ <div class="sheet-stack"><div id="yesterdaySheet" class="yesterday-sheet">${sheet}
+  <button id="flipBtn" class="flip-btn ${!p||sel?'ready':''}">ゆっくりめくって今日の言葉へ ➔</button><p class="peel-note">右下のめくれ角を上にドラッグしてもめくれます</p>
+  <button class="peel-corner" id="peel" aria-label="めくれ角をドラッグしてめくる">めくる</button></div>
+  <div id="todaySheet" class="today-sheet" hidden></div></div></div><div id="memoMount"></div>`;
+ if(p)$('#starRow').onclick=e=>{const b=e.target.closest('.star-btn');if(!b)return;sel=+b.dataset.s;p.stars=sel;p.ratedOn=TODAY;save();playTone(440+sel*50,.12);
+  document.querySelectorAll('.star-btn').forEach((x,i)=>x.classList.toggle('selected',i<sel));$('#starMsg').textContent=STAR_MSG[sel];$('#flipBtn').classList.add('ready')};
+ const need=()=>{if(p&&!sel){toast('先に昨日の頑張りを星1〜5で選んでね！');return false}return true};
+ $('#flipBtn').onclick=()=>need()&&flip();
+ const pe=$('#peel');let y0=null,moved=false;
+ pe.onpointerdown=e=>{y0=e.clientY;moved=false;pe.setPointerCapture(e.pointerId)};
+ pe.onpointermove=e=>{if(y0!=null&&y0-e.clientY>40){y0=null;moved=true;need()&&flip()}};
+ pe.onpointerup=()=>{y0=null};pe.onclick=()=>{if(!moved&&need())flip()}}
+let flipping=false;
+function flip(){if(flipping)return;flipping=true;
+ const no=draw();const r=S.rec[TODAY]={...(S.rec[TODAY]||{}),card:no,flipped:true,at:Date.now(),fresh:true,jump:true};save();
+ const c=cardBy(no),ts=$('#todaySheet');ts.innerHTML=cardSheet(c,r);ts.hidden=false;ts.classList.add('reveal');
+ $('#yesterdaySheet').classList.add('flipped');$('.greet').textContent='🌅 今日の言葉カードが現れました！';paper();
+ $('#memoMount').innerHTML=memoPanel(r);bindToday(r,c);badges();
+ setTimeout(()=>{flipping=false;playTone(780,.25);toast('今日の言葉＆スタンプを獲得しました🐾')},1800)}
+function bindToday(r,c){
+ T.querySelector('[data-tap]').onclick=()=>{toast(c.subcatch);playTone(660,.15)};
+ T.querySelector('.action-box').onclick=e=>{const b=e.target.closest('[data-act]');if(!b)return;const i=+b.dataset.act;r.action=r.action===i?null:i;save();playTone(520,.1);
+  T.querySelectorAll('[data-act]').forEach((x,j)=>{x.classList.toggle('selected',r.action===j);x.firstElementChild.textContent=r.action===j?'✓':j+1})};
+ const m=$('#memoInput'),sc=$('#shareCheck');
+ m.oninput=()=>{r.memo=m.value.trim();save();badges()};sc.onchange=()=>{r.share=sc.checked;save()};
+ $('#saveBtn').onclick=()=>{r.memo=m.value.trim();r.share=sc.checked;save();badges();playTone(780,.25);toast('今日の記録を保存しました！');go('stamp')}}
+
+/* ── タブ2：今月のあゆみ ── */
+let mOff=0;
+function monthList(off){const d=new Date(now.getFullYear(),now.getMonth()-off,1),p=`${d.getFullYear()}-${pad(d.getMonth()+1)}-`;return{d,keys:Object.keys(S.rec).filter(k=>k.startsWith(p)&&S.rec[k].flipped).sort().reverse()}}
+function renderHistory(){const {d,keys}=monthList(mOff),m=d.getMonth()+1,rated=keys.filter(k=>S.rec[k].stars),avg=rated.length?(rated.reduce((s,k)=>s+S.rec[k].stars,0)/rated.length).toFixed(1):'—',memoN=keys.filter(k=>S.rec[k].memo).length;
+ const cats={};keys.forEach(k=>{const c=cardBy(S.rec[k].card).category;cats[c]=(cats[c]||0)+1});
+ const top=Object.entries(cats).sort((a,b)=>b[1]-a[1]).slice(0,3);
+ $('#tab-history').innerHTML=`<button class="list-open" id="openCards">📚 カード一覧を見る<span>全${CARD_DB.length}枚</span></button><div class="section-card"><div class="sc-title">🤖 AIで今月のあゆみをまとめる</div>
+  <div class="sc-desc">当月の星評価とメモをもとに、あなたの頑張りをAIが振り返ります。AIとの接続は次の段階で行います。いまは数字のまとめだけ表示しています。</div>
+  <div class="stats"><div class="stat"><b>${keys.length}</b><span>めくった日</span></div><div class="stat"><b>${avg}</b><span>平均の星</span></div><div class="stat"><b>${memoN}</b><span>メモを書いた日</span></div></div>
+  ${top.length?`<div style="font-size:12px;font-weight:700;color:var(--text-sub)">よくめくったテーマ</div><div>${top.map(([c,n])=>`<span class="tag-pill">#${esc(c)} ${n}回</span>`).join('')}</div>`:''}
+  <button class="ai-btn" disabled style="margin-top:10px">✨ 今月のメモをAIで振り返る（準備中）</button></div>
+ <div class="section-card"><div class="sc-head"><span class="sc-title" style="font-size:14px">📖 ${m}月の記録一覧</span><div class="mnav"><button id="mPrev" aria-label="前の月" ${mOff>=2?'disabled':''}>‹</button><button id="mNext" aria-label="次の月" ${mOff<=0?'disabled':''}>›</button></div></div>
+  ${keys.length?keys.map(k=>{const r=S.rec[k],c=cardBy(r.card);return `<div class="history-item"><div class="hi-top"><span>${jdate(k)}</span><span class="stars">${r.stars?'⭐'.repeat(r.stars):'<span style="color:#94A3B8;font-weight:600">星は翌朝に</span>'}</span></div>
+   <button class="hi-card" data-k="${k}">${esc(c.card_number)} ${esc(c.title)}</button>${r.memo?`<div class="hi-memo">${esc(r.memo)}</div>`:''}${r.action!=null?`<div class="hi-act">👣 ${esc(c.actions[r.action])}</div>`:''}</div>`}).join('')
+  :'<div class="empty">この月の記録はまだありません。<br>毎朝めくると、ここに1日ずつ積み重なっていきます。</div>'}
+  <div class="sub-note">記録は3か月分（今月と前2か月）この端末に残ります。</div></div>
+ <div class="section-card"><div class="sc-title" style="font-size:14px">💾 記録のバックアップ</div>
+  <div class="sc-desc">記録はこの端末のブラウザにだけ保存されています。機種変更の前や、ブラウザのデータを消す前に書き出しておくと、あとで読み込んで元に戻せます。</div>
+  <div class="row2"><button class="ghost" id="expBtn">書き出す</button><button class="ghost" id="impBtn">読み込む</button></div></div>`;
+ $('#expBtn').onclick=exportData;$('#impBtn').onclick=importData;
+ $('#mPrev').onclick=()=>{mOff++;renderHistory()};$('#mNext').onclick=()=>{mOff--;renderHistory()};
+ $('#openCards').onclick=renderCards;
+ $('#tab-history').onclick=e=>{const b=e.target.closest('.hi-card');if(b)showCard(b.dataset.k)}}
+function showCard(k){const r=S.rec[k];showCardC(cardBy(r.card),`${jdate(k)}にめくった言葉`)}
+function showCardC(c,head){openModal(`<h3>${esc(head)}</h3><div class="today-sheet" style="padding:0">${cardSheet(c,null)}</div><button class="ghost" style="width:100%;margin-top:12px" data-close>閉じる</button>`);
+ $('#msheet').querySelector('[data-tap]').onclick=()=>{toast(c.subcatch);playTone(660,.15)}}
+/* カード一覧：全カードを番号順に。タップで全文 */
+function renderCards(){const seen={};Object.values(S.rec).forEach(r=>{if(r.flipped)seen[r.card]=(seen[r.card]||0)+1});
+ $('#tab-history').innerHTML=`<button class="back-btn" id="backHist">‹ 今月のあゆみに戻る</button>
+ <div class="section-card"><div class="sc-head"><span class="sc-title">📚 カード一覧</span><span class="brand-date">全${CARD_DB.length}枚</span></div>
+ <div class="sc-desc">すべての言葉を番号順に並べています。タップすると全文とイラストが開きます。</div>
+ <div class="clist">${CARD_DB.map(c=>`<button class="citem" data-no="${esc(c.card_number)}"><span class="cnum">${esc(c.card_number)}</span><span class="cmain"><span class="ccat">${esc(c.category)}</span><span class="ctitle">${esc(c.title)}</span><span class="csub">${esc(c.subcatch)}</span></span><span class="cseen">${seen[c.card_number]?`めくった<br>${seen[c.card_number]}回`:'まだ'}</span></button>`).join('')}</div></div>`;
+ $('#backHist').onclick=renderHistory;
+ $('#tab-history').onclick=e=>{const b=e.target.closest('.citem');if(b){const c=cardBy(b.dataset.no);showCardC(c,`CARD ${c.card_number}`)}};window.scrollTo(0,0)}
+
+/* ── タブ3：スタンプラリー ── */
+function renderStamps(){const y=now.getFullYear(),mo=now.getMonth(),n=new Date(y,mo+1,0).getDate();let got=0,html='';
+ const jump=S.rec[TODAY]?.jump;
+ for(let d=1;d<=n;d++){const k=`${MON}${pad(d)}`,r=S.rec[k],v=r&&r.flipped,isT=k===TODAY;if(v)got++;
+  html+=`<button class="stamp-cell ${v?'visited':k<TODAY?'missed':''} ${isT?'today':''}" data-k="${k}" aria-label="${mo+1}月${d}日${v?' スタンプ済み':''}"><span>${d}日</span><span class="paw ${isT&&jump?'jump-char':''}">${v?'🐾':''}</span>${isT?'<span class="tlabel">TODAY</span>':''}</button>`}
+ $('#tab-stamp').innerHTML=`<div class="section-card"><div class="sc-head"><span class="sc-title">🐾 ${mo+1}月のジャンプ・スタンプラリー</span><span class="brand-date">${got} / ${n}日</span></div>
+  <div class="sc-desc">めくった日は、キャラクターがジャンプしてスタンプを押します。めくらなかった日は空白のまま残ります。日付をタップすると、その日の記録やお休みの理由が見られます。</div>
+  <div id="stampGrid" class="stamp-grid">${html}</div></div>
+ <div class="tools">試用ツール（デモ用・本番では非表示）<button class="icon-btn" id="demoIn">今月の記録サンプルを入れる</button><button class="icon-btn" id="demoOut">記録をすべて消す</button></div>`;
+ if(jump){S.rec[TODAY].jump=false;save();playTone(740,.2)}
+ $('#stampGrid').onclick=e=>{const b=e.target.closest('.stamp-cell');if(b)tapDay(b.dataset.k)};
+ $('#demoIn').onclick=demo;$('#demoOut').onclick=()=>confirmBox('記録をすべて消しますか？','この端末に保存された、めくり・星・メモの記録がすべて消えます。元に戻せません。','消す',()=>{S.rec={};S.deck=[];save();badges();renderStamps();toast('記録を消しました')})}
+function tapDay(k){const r=S.rec[k];
+ if(r&&r.flipped){const c=cardBy(r.card);return openModal(`<h3>${jdate(k)}</h3><div style="font-weight:800;color:#2B6CB0;margin-bottom:6px">${esc(c.card_number)} ${esc(c.title)}</div><div style="margin-bottom:6px">${r.stars?'⭐'.repeat(r.stars):'<span style="color:#94A3B8;font-size:12px">星は翌朝につけます</span>'}</div>${r.action!=null?`<div class="y-act">👣 選んだ一歩：${esc(c.actions[r.action])}</div>`:''}${r.memo?`<div class="y-memo">📝 ${esc(r.memo)}</div>`:'<div class="sub-note">メモなしの日</div>'}<button class="ghost" style="width:100%;margin-top:14px" data-close>閉じる</button>`)}
+ if(k>=TODAY)return toast(k===TODAY?'今日のカードをめくるとスタンプが押されます':'まだ先の日です');
+ openModal(`<h3>${jdate(k)}はお休みの日</h3><div style="font-size:13px">めくれなかった日も、立派な1日です。よければ理由をひとことだけ残しておきましょう（任意）。</div><textarea id="skip" placeholder="例：出張で朝がバタバタだった">${esc(r?.skipNote||'')}</textarea><div class="row2"><button class="ghost" data-close>閉じる</button><button class="save-btn" id="skipSave">残す</button></div>`);
+ $('#skipSave').onclick=()=>{const v=$('#skip').value.trim();if(v)S.rec[k]={...(S.rec[k]||{}),skipNote:v};else if(S.rec[k])delete S.rec[k].skipNote;save();closeModal();toast(v?'残しました':'消しました')}}
+function demo(){const memos=['朝イチのMTGで『なぜこの数字を見るか』から話したら議論がスムーズだった。','タスクを3つに絞って、それ以外は今日は見ないと決めた。','報告メールから不要な前置きを3行削った。','企画案を反対の立場からも見直してみた！',''];
+ for(let d=1;d<now.getDate();d++){if(d%6===4)continue;const k=`${MON}${pad(d)}`;
+  S.rec[k]={card:CARD_DB[(d*4)%CARD_DB.length].card_number,flipped:true,action:d%3,memo:memos[d%5],share:d%2===0,at:Date.now()};
+  if(d<now.getDate()-1){S.rec[k].stars=3+d%3;S.rec[k].ratedOn=k}}
+ save();badges();renderStamps();toast('今月の記録サンプルを入れました')}
+
+/* ── タブ4：みんなの声（次の段階でサーバーに接続） ── */
+function renderFeed(){const mine=Object.keys(S.rec).filter(k=>S.rec[k].flipped&&S.rec[k].memo&&S.rec[k].share!==false).sort().reverse();
+ $('#tab-feed').innerHTML=`<div style="font-weight:800;font-size:15px;margin-bottom:10px">💬 みんなの今日のひとこと</div>
+ <div class="notice">みんなの投稿を見たり「いいね」したりする機能は、次の段階でサーバーにつないで使えるようにします。いまは、あなたが「シェアする」にチェックしたひとことだけが、公開されたときの見え方で並びます（まだ誰にも公開されていません）。</div>
+ ${mine.length?mine.map(k=>{const r=S.rec[k],c=cardBy(r.card);return `<div class="feed-item"><div class="feed-user">あなた・${jdate(k)}</div><div class="feed-card">めくったカード：${esc(c.card_number)} ${esc(c.title)}</div><div style="font-size:13px;line-height:1.5">${esc(r.memo)}</div><button class="react-btn" disabled>👏 いいね！（公開後に使えます）</button></div>`}).join('')
+ :'<div class="empty">まだシェア予定のひとことはありません。<br>今日めくった後のメモで「シェアする」にチェックすると、ここに並びます。</div>'}`}
+
+/* ── バックアップ（書き出し・読み込み） ── */
+function exportData(){const data=JSON.stringify({app:'asamekuri',version:1,exportedAt:new Date().toISOString(),rec:S.rec,deck:S.deck},null,1);
+ const name=`asamekuri-backup-${TODAY}.json`;
+ openModal(`<h3>記録を書き出す</h3><div style="font-size:13px">「ファイルに保存」で <b>${name}</b> を保存できます。保存できない画面では、「コピー」してメモ帳やメールに貼り付けて残してください。</div>
+ <textarea id="expText" readonly style="font-size:12px;min-height:120px">${esc(data)}</textarea>
+ <div class="row2"><button class="ghost" id="copyBtn">コピー</button><button class="save-btn" id="dlBtn">ファイルに保存</button></div><button class="ghost" style="width:100%;margin-top:8px" data-close>閉じる</button>`);
+ $('#copyBtn').onclick=async()=>{try{await navigator.clipboard.writeText(data);toast('コピーしました')}catch(e){$('#expText').select();toast('選択しました。長押しでコピーしてください')}};
+ $('#dlBtn').onclick=()=>{try{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([data],{type:'application/json'}));a.download=name;document.body.appendChild(a);a.click();a.remove();toast('保存しました')}catch(e){toast('この画面では保存できません。コピーをお使いください')}}}
+function importData(){openModal(`<h3>記録を読み込む</h3><div style="font-size:13px">書き出したファイルを選ぶか、コピーしておいた内容を貼り付けてください。読み込むと、この端末の今の記録は<b>置き換わります</b>。</div>
+ <input type="file" id="impFile" accept=".json,application/json" style="margin:10px 0;font-size:14px;width:100%">
+ <textarea id="impText" placeholder="ここに貼り付け" style="font-size:12px"></textarea>
+ <div class="row2"><button class="ghost" data-close>やめる</button><button class="save-btn" id="impGo">読み込む</button></div>`);
+ $('#impFile').onchange=e=>{const f=e.target.files[0];if(!f)return;const rd=new FileReader();rd.onload=()=>{$('#impText').value=rd.result};rd.readAsText(f)};
+ $('#impGo').onclick=()=>{let d;try{d=JSON.parse($('#impText').value)}catch(e){return toast('内容を読み取れませんでした')}
+  if(!d||d.app!=='asamekuri'||typeof d.rec!=='object')return toast('あさめくりの書き出しデータではないようです');
+  const rec={};for(const [k,r] of Object.entries(d.rec))if(/^\d{4}-\d{2}-\d{2}$/.test(k)&&k>=CUTOFF&&r&&typeof r==='object')rec[k]=r;
+  S.rec=rec;S.deck=Array.isArray(d.deck)?d.deck.map(String):[];save();badges();closeModal();renderHistory();toast(`${Object.keys(rec).length}日分の記録を読み込みました`)}}
+
+/* ── モーダル ── */
+function openModal(h){$('#msheet').innerHTML=h;$('#modal').hidden=false}
+function closeModal(){$('#modal').hidden=true}
+$('#modal').onclick=e=>{if(e.target.id==='modal'||e.target.closest('[data-close]'))closeModal()};
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal()});
+function confirmBox(t,b,ok,fn){openModal(`<h3>${esc(t)}</h3><div style="font-size:13px;margin-bottom:14px">${esc(b)}</div><div class="row2"><button class="ghost" data-close>やめる</button><button class="save-btn" id="okBtn">${esc(ok)}</button></div>`);$('#okBtn').onclick=()=>{closeModal();fn()}}
+
+/* ── 共通 ── */
+function badges(){$('#memoBadge').textContent=Object.keys(S.rec).filter(k=>k.startsWith(MON)&&S.rec[k].memo).length||''}
+function go(t){document.querySelectorAll('.tab-panel').forEach(p=>p.classList.toggle('active',p.id==='tab-'+t));
+ document.querySelectorAll('.nav-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab===t));
+ ({today:renderToday,history:()=>{mOff=0;renderHistory()},stamp:renderStamps,feed:renderFeed})[t]();window.scrollTo(0,0)}
+document.querySelector('.bottom-nav').onclick=e=>{const b=e.target.closest('.nav-btn');if(b)go(b.dataset.tab)};
+const st=$('#soundToggle'),syncS=()=>{st.textContent=S.sound?'🔊 音ON':'🔇 音OFF'};
+st.onclick=()=>{S.sound=!S.sound;save();syncS()};
+$('#redoBtn').onclick=()=>confirmBox('朝をやり直しますか？','今朝つけた昨日の星、今日めくったカード、選んだ一歩とメモ、今日のスタンプを取り消して、振り返りからやり直します。めくったカードは山札に戻ります。','やり直す',()=>{
+ const r=S.rec[TODAY];if(r&&r.card)S.deck=[r.card,...(S.deck||[])];delete S.rec[TODAY];
+ const pk=prevKey();if(pk&&S.rec[pk].ratedOn===TODAY){delete S.rec[pk].stars;delete S.rec[pk].ratedOn}save();badges();go('today');toast('朝をやり直します')});
+$('#brandDate').textContent=`${now.getMonth()+1}月${now.getDate()}日(${WD[now.getDay()]})`;
+syncS();badges();go('today');
+}
+</script>
+</body>
+</html>
